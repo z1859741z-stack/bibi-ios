@@ -165,7 +165,9 @@ dependencies:
       ref: mod
   synchronized: ^3.3.0
   tray_manager: ^0.8.0
-  uikit_tab_bar: ^0.5.0
+  # vendored copy of uikit_tab_bar 0.5.0 (MIT) with SDK-guard fix for Xcode 26.6
+  uikit_tab_bar:
+    path: third_party/uikit_tab_bar
   url_launcher: ^6.3.1
   uuid: ^4.5.1
   vector_math: ^2.2.0

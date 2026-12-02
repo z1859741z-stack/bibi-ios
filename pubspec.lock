@@ -1776,11 +1776,10 @@ packages:
   uikit_tab_bar:
     dependency: "direct main"
     description:
-      name: uikit_tab_bar
-      sha256: a251cecd556d9e86eaa149473778fdcbc5a562ab3bf1ef495c984014daf39022
-      url: "https://pub.dev"
-    source: hosted
-    version: "0.5.0"
+      path: "third_party/uikit_tab_bar"
+      relative: true
+    source: path
+    version: "0.5.0+bibi.1"
   universal_io:
     dependency: transitive
     description:
