@@ -1,0 +1,69 @@
+name: ios-unsigned
+
+# 哔哔: build an unsigned IPA on every push to main (re-sign with 全能签).
+on:
+  push:
+    branches: [main]
+    paths-ignore:
+      - "**.md"
+  workflow_dispatch:
+
+concurrency:
+  group: ios-unsigned-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Unsigned iOS IPA
+    runs-on: macos-26
+    timeout-minutes: 90
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Xcode version
+        run: xcodebuild -version && xcrun --sdk iphoneos --show-sdk-version
+
+      - name: Setup flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version-file: pubspec.yaml
+
+      - name: Set and Extract version
+        shell: pwsh
+        run: lib/scripts/build.ps1
+
+      - name: Apply Patch
+        shell: pwsh
+        run: lib/scripts/patch.ps1 iOS
+
+      - name: Build iOS (no codesign)
+        run: |
+          flutter build ios --release --no-codesign --dart-define-from-file=pili_release.json --no-pub
+          rm -rf Payload && mkdir Payload
+          cp -R build/ios/iphoneos/Runner.app Payload/
+          # ad-hoc sign embedded frameworks so re-signers are happy
+          find Payload/Runner.app/Frameworks -type d -name "*.framework" -exec codesign --force --sign - --preserve-metadata=identifier,entitlements {} \;
+          SHORT=$(git rev-parse --short HEAD)
+          zip -qr9 "Bibi_ios_${version}_${SHORT}.ipa" Payload
+          ls -la *.ipa
+
+      - name: Inspect IPA
+        run: |
+          IPA=$(ls Bibi_ios_*.ipa | head -1)
+          unzip -l "$IPA" | grep -E "Payload/Runner.app/(Info.plist|AppIcon)" || true
+          /usr/libexec/PlistBuddy -c "Print :CFBundleDisplayName" Payload/Runner.app/Info.plist
+          /usr/libexec/PlistBuddy -c "Print :CFBundleIdentifier" Payload/Runner.app/Info.plist
+          /usr/libexec/PlistBuddy -c "Print :MinimumOSVersion" Payload/Runner.app/Info.plist
+          /usr/libexec/PlistBuddy -c "Print :CFBundleIcons" Payload/Runner.app/Info.plist || true
+          ls Payload/Runner.app/Frameworks | head -80
+
+      - name: Upload IPA
+        uses: actions/upload-artifact@v7
+        with:
+          name: ios-unsigned-ipa
+          path: Bibi_ios_*.ipa
+          retention-days: 30
