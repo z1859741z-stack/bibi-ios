@@ -21,6 +21,7 @@ import 'package:flutter/services.dart';
 import 'package:get/get.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:nativeapi/nativeapi.dart' as nativeapi;
+import 'package:uikit_tab_bar/uikit_tab_bar.dart';
 
 class MainApp extends StatefulWidget {
   const MainApp({super.key});
@@ -78,6 +79,7 @@ class _MainAppState extends PopScopeState<MainApp>
 
   @override
   void didPopNext() {
+    _glassMinimize.value = true;
     addObserverMobile(this);
     _mainController
       ..checkUnreadDynamic()
@@ -88,6 +90,8 @@ class _MainAppState extends PopScopeState<MainApp>
 
   @override
   void didPushNext() {
+    // 哔哔: pans on pushed pages must not minimize the hidden glass bar.
+    _glassMinimize.value = false;
     removeObserverMobile(this);
     super.didPushNext();
   }
@@ -104,6 +108,7 @@ class _MainAppState extends PopScopeState<MainApp>
 
   @override
   void dispose() {
+    _glassMinimize.close();
     if (Platform.isMacOS) {
       HardwareKeyboard.instance.removeHandler(_handleKeyEvent);
     }
@@ -151,6 +156,9 @@ class _MainAppState extends PopScopeState<MainApp>
   Widget? get _bottomNav {
     Widget? bottomNav;
     if (_mainController.navigationBars.length > 1) {
+      if (_mainController.nativeGlassBar) {
+        return _nativeGlassBar();
+      }
       if (_mainController.floatingNavBar) {
         bottomNav = Obx(
           () => FloatingNavigationBar(
@@ -232,6 +240,87 @@ class _MainAppState extends PopScopeState<MainApp>
     }
 
     return bottomNav;
+  }
+
+  /// 哔哔: whether the native bar may minimize (off while a page is pushed).
+  final RxBool _glassMinimize = true.obs;
+
+  static String _sfSymbol(NavigationBarType type, [bool selected = false]) =>
+      switch (type) {
+        .home => selected ? 'house.fill' : 'house',
+        .dynamics => selected ? 'flame.fill' : 'flame',
+        .mine => selected ? 'person.crop.circle.fill' : 'person.crop.circle',
+      };
+
+  int _indexOfTab(String id) {
+    final i = _mainController.navigationBars.indexWhere((e) => e.name == id);
+    return i < 0 ? 0 : i;
+  }
+
+  /// Native iOS 26 Liquid Glass tab bar (a real UITabBarController hosted in
+  /// a platform view). UIKit draws the glass and minimizes it while the
+  /// content scrolls down (`tabBarMinimizeBehavior = .onScrollDown`).
+  Widget _nativeGlassBar() {
+    return SizedBox(
+      width: double.infinity,
+      child: Obx(() {
+        final bars = _mainController.navigationBars;
+        final selected = _mainController.selectedIndex.value;
+        final dynCount = _mainController.dynCount.value;
+        final minimize = _glassMinimize.value;
+        return UIKitTabBar(
+          controller: _mainController.glassBarController,
+          tabs: [
+            for (final e in bars)
+              UIKitTab(
+                id: e.name,
+                label: e.label,
+                icon: UIKitTabIcon.symbol(_sfSymbol(e)),
+                selectedIcon: UIKitTabIcon.symbol(_sfSymbol(e, true)),
+                fallbackIcon: e.icon,
+                fallbackSelectedIcon: e.selectIcon,
+                badge: e == .dynamics && dynCount > 0
+                    ? (_mainController.dynamicBadgeMode == .number
+                          ? dynCount.toString()
+                          : '')
+                    : null,
+              ),
+          ],
+          selectedId: bars[selected.clamp(0, bars.length - 1)].name,
+          onSelected: (id) => _mainController.setIndex(_indexOfTab(id)),
+          onReselect: (id) => _mainController.setIndex(_indexOfTab(id)),
+          minimizeBehavior: minimize
+              ? UIKitTabBarMinimizeBehavior.onScrollDown
+              : UIKitTabBarMinimizeBehavior.never,
+          style: UIKitTabBarStyle(
+            tintColor: _colorScheme.primary,
+            brightness: _colorScheme.brightness,
+          ),
+        );
+      }),
+    );
+  }
+
+  /// Forwards vertical scrolling of the visible page to the native bar so
+  /// UIKit can minimize / expand it. PiliPlus nests its lists inside
+  /// PageView / TabBarView, so notifications arrive with depth > 0; they are
+  /// re-dispatched as depth-0 updates of the same scrollable.
+  bool _forwardScrollToGlassBar(ScrollNotification n) {
+    if (n.metrics.axis != Axis.vertical) return false;
+    final ctx = n.context;
+    if (ctx == null) return false;
+    _mainController.glassBarController.handleScrollNotification(
+      ScrollUpdateNotification(metrics: n.metrics, context: ctx),
+    );
+    return false;
+  }
+
+  bool _forwardMetricsToGlassBar(ScrollMetricsNotification n) {
+    if (n.metrics.axis != Axis.vertical) return false;
+    _mainController.glassBarController.handleScrollNotification(
+      ScrollUpdateNotification(metrics: n.metrics, context: n.context),
+    );
+    return false;
   }
 
   Widget _sideBar() {
@@ -329,6 +418,16 @@ class _MainAppState extends PopScopeState<MainApp>
         controller: _mainController.controller,
         physics: const NeverScrollableScrollPhysics(),
         children: _mainController.navigationBars.map((i) => i.page).toList(),
+      );
+    }
+
+    if (_mainController.nativeGlassBar && _mainController.useBottomNav) {
+      child = NotificationListener<ScrollMetricsNotification>(
+        onNotification: _forwardMetricsToGlassBar,
+        child: NotificationListener<ScrollNotification>(
+          onNotification: _forwardScrollToGlassBar,
+          child: child,
+        ),
       );
     }
 

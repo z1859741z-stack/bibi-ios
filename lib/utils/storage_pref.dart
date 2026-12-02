@@ -363,7 +363,7 @@ abstract final class Pref {
   static FlexSchemeVariant get schemeVariant =>
       FlexSchemeVariant.values[_setting.get(
         SettingBoxKey.schemeVariant,
-        defaultValue: FlexSchemeVariant.material3Legacy.index,
+        defaultValue: FlexSchemeVariant.vivid.index,
       )];
 
   static double get danmakuFontScaleFS => _setting.get(
@@ -749,7 +749,7 @@ abstract final class Pref {
       _setting.get(SettingBoxKey.p1080, defaultValue: true);
 
   static int get customColor =>
-      _setting.get(SettingBoxKey.customColor, defaultValue: 0);
+      _setting.get(SettingBoxKey.customColor, defaultValue: 1);
 
   static bool get dynamicColor =>
       !Platform.isIOS &&
@@ -781,6 +781,11 @@ abstract final class Pref {
 
   static bool get enableMYBar =>
       _setting.get(SettingBoxKey.enableMYBar, defaultValue: true);
+
+  /// 哔哔: use the native iOS 26 Liquid Glass tab bar (UITabBarController)
+  /// on iOS 26+, minimizing while scrolling down.
+  static bool get nativeGlassTabBar =>
+      _setting.get(SettingBoxKey.nativeGlassTabBar, defaultValue: true);
 
   static Transition get pageTransition =>
       Transition.values[_setting.get(

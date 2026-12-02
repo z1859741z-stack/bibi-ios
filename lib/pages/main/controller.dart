@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io' show Platform;
 import 'dart:math' as math;
 
 import 'package:PiliPlus/common/widgets/view_safe_area.dart';
@@ -24,6 +25,7 @@ import 'package:collection/collection.dart';
 import 'package:easy_debounce/easy_throttle.dart';
 import 'package:get/get.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:uikit_tab_bar/uikit_tab_bar.dart';
 
 class MainController extends GetxController
     with GetSingleTickerProviderStateMixin, AccountMixin {
@@ -59,6 +61,14 @@ class MainController extends GetxController
 
   final enableMYBar = Pref.enableMYBar;
   final floatingNavBar = Pref.floatingNavBar;
+
+  /// 哔哔: native iOS 26 Liquid Glass tab bar (UITabBarController) that
+  /// minimizes while scrolling down. Falls back to the regular bars on
+  /// iOS < 26 or when turned off in settings.
+  final nativeGlassBar = Platform.isIOS &&
+      Pref.nativeGlassTabBar &&
+      UIKitTabBar.isNativeSupported;
+  late final glassBarController = UIKitTabBarController();
   final useSideBar = Pref.useSideBar;
   final hideSideBarLabel = Pref.hideSideBarLabel;
   final mainTabBarView = Pref.mainTabBarView;
@@ -347,6 +357,7 @@ class MainController extends GetxController
   @override
   void onClose() {
     barOffset?.close();
+    if (nativeGlassBar) glassBarController.dispose();
     controller.dispose();
     super.onClose();
   }

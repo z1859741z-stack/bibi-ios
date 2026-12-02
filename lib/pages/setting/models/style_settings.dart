@@ -132,6 +132,15 @@ List<SettingsModel> get styleSettings => [
     defaultVal: true,
     needReboot: true,
   ),
+  if (Platform.isIOS)
+    const SwitchModel(
+      title: '液态玻璃底栏',
+      subtitle: 'iOS 26 原生液态玻璃底栏，下滑时自动缩小',
+      leading: Icon(Icons.blur_on),
+      setKey: SettingBoxKey.nativeGlassTabBar,
+      defaultVal: true,
+      needReboot: true,
+    ),
   const SwitchModel(
     title: 'MD3样式底栏',
     subtitle: 'Material You设计规范底栏，关闭可变窄',

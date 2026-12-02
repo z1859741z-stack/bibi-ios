@@ -1,5 +1,8 @@
 abstract final class Constants {
   static const appName = 'PiliPlus';
+
+  /// User-visible app name of this personal fork.
+  static const displayName = '哔哔';
   static const sourceCodeUrl = 'https://github.com/bggRGjQaUbCoE/PiliPlus';
 
   // 27eb53fc9058f8c3  移动端 Android
